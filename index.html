@@ -31,6 +31,9 @@
             <button type="button" id="reviseNoteBtn" class="btn-doc-action" title="Create a revised copy of this note" hidden>
               <span class="btn-doc-icon">&#9998;</span>Revise Note
             </button>
+            <button type="button" id="voidNoteBtn" class="btn-doc-action" title="Void this note without creating a replacement (admins)" hidden>
+              <span class="btn-doc-icon">&#8856;</span>Void Note
+            </button>
             <button type="button" id="refreshBtn" class="btn-doc-action" title="Refresh">
               <span class="btn-doc-icon">&#8635;</span>Refresh
             </button>
@@ -614,6 +617,23 @@
         <div class="modal-actions">
           <button type="button" id="reviseCancelBtn" class="btn-modal-secondary">Cancel</button>
           <button type="button" id="reviseConfirmBtn" class="btn-modal-primary">Void &amp; Revise</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="voidNoteModal" class="modal-overlay">
+      <div class="modal-box modal-box--wide">
+        <p class="modal-title">Void this session note?</p>
+        <p class="modal-text">Use this for a duplicate note or a note written for the wrong client.
+          The note will be marked <strong>VOID</strong>, the VOID copy will replace it in the client file,
+          and billing will be told in the next export. <strong>No replacement copy is created.</strong>
+          To correct a note instead, use Revise Note.</p>
+        <label for="voidReason" class="modal-label">Reason for voiding</label>
+        <textarea id="voidReason" rows="3" placeholder="e.g. Duplicate of the 11/26 note"></textarea>
+        <div id="voidReasonError" class="modal-error" hidden>Please enter a reason for voiding this note.</div>
+        <div class="modal-actions">
+          <button type="button" id="voidCancelBtn" class="btn-modal-secondary">Cancel</button>
+          <button type="button" id="voidConfirmBtn" class="btn-modal-primary">Void Note</button>
         </div>
       </div>
     </div>

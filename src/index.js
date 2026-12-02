@@ -577,6 +577,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const reviseConfirmBtn = document.getElementById('reviseConfirmBtn');
   if (reviseConfirmBtn) reviseConfirmBtn.addEventListener('click', confirmRevision);
 
+  // Void Note (12/2/26) - admins void a Final note with NO replacement copy
+  const voidNoteBtn = document.getElementById('voidNoteBtn');
+  if (voidNoteBtn) voidNoteBtn.addEventListener('click', showVoidModal);
+  const voidCancelBtn = document.getElementById('voidCancelBtn');
+  if (voidCancelBtn) voidCancelBtn.addEventListener('click', hideVoidModal);
+  const voidConfirmBtn = document.getElementById('voidConfirmBtn');
+  if (voidConfirmBtn) voidConfirmBtn.addEventListener('click', confirmVoid);
+
   // Online-only actions are hidden until FileMaker reports online status
   setDocumentActionsOnlineState(false);
 });
@@ -875,6 +883,41 @@ function confirmRevision() {
   }
 }
 
+// Void Note: SessionNote: Void Note voids the note this window shows, with no
+// replacement copy. Admins only, online only (the script checks both too).
+function showVoidModal() {
+  const reason = document.getElementById('voidReason');
+  const error = document.getElementById('voidReasonError');
+  if (reason) reason.value = '';
+  if (error) error.hidden = true;
+  const modal = document.getElementById('voidNoteModal');
+  if (modal) modal.classList.add('visible');
+  if (reason) reason.focus();
+}
+
+function hideVoidModal() {
+  const modal = document.getElementById('voidNoteModal');
+  if (modal) modal.classList.remove('visible');
+}
+
+function confirmVoid() {
+  const reasonEl = document.getElementById('voidReason');
+  const reason = reasonEl ? reasonEl.value.trim() : '';
+  const error = document.getElementById('voidReasonError');
+  if (!reason) {
+    if (error) error.hidden = false;
+    return;
+  }
+  hideVoidModal();
+  // The script reloads the page with the voided note (populateForm).
+  const scriptParam = JSON.stringify({ reason });
+  if (window.FileMaker) {
+    window.FileMaker.PerformScript('SessionNote: Void Note', scriptParam);
+  } else {
+    console.log('FileMaker not detected. SessionNote: Void Note would be called with:', scriptParam);
+  }
+}
+
 // Called by the FileMaker script if the revision could not be created.
 window.revisionFailed = function(message) {
   alert(message || 'The revision could not be created.');
@@ -894,15 +937,24 @@ function applyRevisionState(data, noteStatus) {
 
   const reviseBtn = document.getElementById('reviseNoteBtn');
   if (reviseBtn) reviseBtn.hidden = !isFinal;
+  const voidBtn = document.getElementById('voidNoteBtn');
+  if (voidBtn) voidBtn.hidden = !(isFinal && data.isAdmin === true && data.online === true);
 
   const voidBanner = document.getElementById('voidBanner');
   if (voidBanner) {
     voidBanner.hidden = !isVoid;
     if (isVoid) {
       const when = formatTimestampForBanner(data.voidedTS);
+      // supersededBy_Id is sent by Manage: SessionNote load (12/2/26). Older
+      // files send nothing, so only treat it as "no replacement" when present.
+      const noReplacement = Object.prototype.hasOwnProperty.call(data, 'supersededBy_Id') && !data.supersededBy_Id;
+      const reasonText = String(data.revisionReason || '').split(/\r\n|\r|\n/)[0];
       voidBanner.textContent = 'VOID' + (when ? ' — voided ' + when : '')
         + (data.voidedBy ? ' by ' + data.voidedBy : '')
-        + '. This note was replaced by a revision and is kept for the record only.';
+        + (noReplacement
+          ? '. This note was voided with no replacement and is kept for the record only.'
+            + (reasonText ? ' ' + reasonText.replace(/^Voided with no replacement:\s*/, 'Reason: ') : '')
+          : '. This note was replaced by a revision and is kept for the record only.');
     }
   }
 
