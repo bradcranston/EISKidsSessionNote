@@ -954,7 +954,9 @@ function applyRevisionState(data, noteStatus) {
         + (noReplacement
           ? '. This note was voided with no replacement and is kept for the record only.'
             + (reasonText ? ' ' + reasonText.replace(/^Voided with no replacement:\s*/, 'Reason: ') : '')
-          : '. This note was replaced by a revision and is kept for the record only.');
+          : '. This note was replaced by a revision and is kept for the record only.'
+            // replacementReason = the revision's reason, sent by Manage: SessionNote load (12/4/26)
+            + (data.replacementReason ? ' Reason: ' + String(data.replacementReason).split(/\r\n|\r|\n/)[0] : ''));
     }
   }
 
