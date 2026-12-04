@@ -593,6 +593,33 @@
       </div>
     </div>
 
+    <!-- 12/4/26: Clear sits right under the pad and wiped a signature with one
+         tap. A pad that has ink now asks first. -->
+    <div id="clearSignatureModal" class="modal-overlay">
+      <div class="modal-box">
+        <p class="modal-title">Clear this signature?</p>
+        <p class="modal-text">The signature will be erased and will need to be signed again.</p>
+        <div class="modal-actions">
+          <button type="button" id="clearSignatureKeepBtn" class="btn-modal-secondary">Keep Signature</button>
+          <button type="button" id="clearSignatureConfirmBtn" class="btn-modal-primary btn-modal-danger">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 12/4/26: Save with the EI signed and no caregiver signature saved quietly
+         as "waiting on the caregiver", so a missed or cleared caregiver
+         signature went unnoticed (Emily Russell, 12/2 and 12/3 notes). -->
+    <div id="noCaregiverSignatureModal" class="modal-overlay">
+      <div class="modal-box">
+        <p class="modal-title">No caregiver signature</p>
+        <p class="modal-text">The caregiver has not signed. The note will save, but it will not lock until the caregiver signs.</p>
+        <div class="modal-actions">
+          <button type="button" id="noCaregiverBackBtn" class="btn-modal-secondary">Go Back</button>
+          <button type="button" id="noCaregiverSaveBtn" class="btn-modal-primary">Save Without It</button>
+        </div>
+      </div>
+    </div>
+
     <div id="lockCheckModal" class="modal-overlay">
       <div class="modal-box modal-box--wide">
         <p class="modal-title" id="lockCheckTitle"></p>

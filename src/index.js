@@ -1159,6 +1159,8 @@ function initializeSignaturePad(canvasId, clearButtonId) {
   const wrapper = canvas.closest('.signature-wrapper');
   const deactivateOnOutsideInteraction = (e) => {
     if (!isActive) return;
+    // The Clear confirmation belongs to the pad: Keep Signature leaves it open
+    if (e.target && e.target.closest && e.target.closest('#clearSignatureModal')) return;
     if (wrapper && !wrapper.contains(e.target)) {
       deactivate(e);
     }
@@ -1224,12 +1226,17 @@ function initializeSignaturePad(canvasId, clearButtonId) {
   // Clear signature and deactivate so the user must tap again to re-sign
   if (clearBtn) {
     clearBtn.addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // The one way a save may blank a stored signature - see saveToFileMaker
-      canvas._cleared = true;
-      drewSinceActivate = false;
-      noteSignatureCleared(canvasId);
-      deactivate();
+      const doClear = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // The one way a save may blank a stored signature - see saveToFileMaker
+        canvas._cleared = true;
+        drewSinceActivate = false;
+        noteSignatureCleared(canvasId);
+        deactivate();
+      };
+      // 12/4/26: a pad with ink asks first - see confirmClearSignature
+      if (isSignatureEmpty(canvasId)) doClear();
+      else confirmClearSignature(doClear);
     });
   }
 }
@@ -1328,6 +1335,62 @@ if (unitJustificationEl) {
   });
 }
 
+// 12/4/26: the Clear button sits right under each pad, so a hand resting on
+// the bottom of the box could wipe a signature with no warning. A pad that has
+// ink now asks first. An empty pad clears straight away.
+function confirmClearSignature(doClear) {
+  const modal = document.getElementById('clearSignatureModal');
+  if (!modal) {
+    doClear();
+    return;
+  }
+  const keepBtn = document.getElementById('clearSignatureKeepBtn');
+  const confirmBtn = document.getElementById('clearSignatureConfirmBtn');
+  // The tap that opened this could land on a button that appears under it
+  keepBtn.disabled = true;
+  confirmBtn.disabled = true;
+  setTimeout(() => { keepBtn.disabled = false; confirmBtn.disabled = false; }, 400);
+  keepBtn.onclick = () => modal.classList.remove('visible');
+  confirmBtn.onclick = () => {
+    modal.classList.remove('visible');
+    doClear();
+  };
+  modal.classList.add('visible');
+}
+
+// 12/4/26: tapping Save with the EI signed and everything else complete, but no
+// caregiver signature, used to save quietly as "waiting on the caregiver". The
+// "Saved" countdown looked like a finished note, so a caregiver signature that
+// was missed or cleared went unnoticed (Emily Russell, 12/2 and 12/3 notes).
+// Only the Save button asks. The caregiver link, Check & Lock and save-before-
+// close paths call requestSubmit() with no submitter and save as before.
+function needsCaregiverSignatureWarning(e) {
+  if (!e || !e.submitter) return false;
+  if (document.body.classList.contains('view-only')) return false;
+  if (currentSessionStatus() !== 'H - Held') return false;
+  const awaitingEl = document.getElementById('awaitingSignaturesOnly');
+  if (!awaitingEl || awaitingEl.value !== 'true') return false;
+  return !isSignatureEmpty('eISignature') && isSignatureEmpty('parentSignature');
+}
+
+function askSaveWithoutCaregiver(save) {
+  const modal = document.getElementById('noCaregiverSignatureModal');
+  if (!modal) {
+    save();
+    return;
+  }
+  document.getElementById('noCaregiverBackBtn').onclick = () => {
+    modal.classList.remove('visible');
+    const pad = document.getElementById('parentSignature');
+    if (pad) pad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  document.getElementById('noCaregiverSaveBtn').onclick = () => {
+    modal.classList.remove('visible');
+    save();
+  };
+  modal.classList.add('visible');
+}
+
 // Form submission handler
 form.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1336,6 +1399,17 @@ form.addEventListener('submit', (e) => {
 
   const isValid = validateForm();
 
+  if (!isValid && needsCaregiverSignatureWarning(e)) {
+    askSaveWithoutCaregiver(() => {
+      if (!isSaveInProgress()) submitSessionNote(isValid);
+    });
+    return;
+  }
+
+  submitSessionNote(isValid);
+});
+
+function submitSessionNote(isValid) {
   const formData = getFormData();
 
   // Flag if session date is not today
@@ -1362,7 +1436,7 @@ form.addEventListener('submit', (e) => {
   // signatures never landed and the note could never be saved again.
   // setHeaderStatus('Final') likewise waits for FileMaker to confirm.
   saveToFileMaker(formData, isValid);
-});
+}
 
 // Get signature canvas as base64.
 //

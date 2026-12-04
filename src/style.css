@@ -281,7 +281,8 @@ body.view-only #viewOnlyBanner {
   margin-bottom: 4px;
 }
 
-#reviseReason {
+#reviseReason,
+#voidReason {
   width: 100%;
   font: inherit;
   padding: 8px;
@@ -292,7 +293,8 @@ body.view-only #viewOnlyBanner {
 
 /* The note behind the modal is view-only, which switches off every textarea -
    this one has to stay usable. */
-body.view-only #reviseReason {
+body.view-only #reviseReason,
+body.view-only #voidReason {
   pointer-events: auto;
   opacity: 1;
   background-color: #fff !important;
@@ -301,7 +303,9 @@ body.view-only #reviseReason {
 
 /* Same for the modal's buttons - "body.view-only button" below disables
    every button that is not in the header toolbar. */
-body.view-only #reviseNoteModal button {
+body.view-only #reviseNoteModal button,
+body.view-only #voidNoteModal button,
+body.view-only #clearSignatureModal button {
   pointer-events: auto;
   opacity: 1;
 }
@@ -1238,4 +1242,13 @@ body.view-only #lockCheckModal button {
 #caregiverDoneModal button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* 12/4/26: Clear confirmation */
+.btn-modal-primary.btn-modal-danger {
+  background-color: #dc3545;
+}
+
+.btn-modal-primary.btn-modal-danger:hover {
+  background-color: #c82333;
 }
