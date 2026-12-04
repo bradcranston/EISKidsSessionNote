@@ -1408,10 +1408,144 @@ form.addEventListener('submit', (e) => {
     return;
   }
 
+  // A save that will finalize the note asks first about date/time conflicts
+  // (wrapped so a bug here can never block a save - it falls back to saving as before)
+  if (isValid) {
+    let problems = [];
+    try { problems = finalizeConflicts(); } catch (err) { problems = []; }
+    if (problems.length) {
+      askFinalizeConflicts(problems, () => {
+        if (!isSaveInProgress()) submitSessionNote(isValid, true);
+      });
+      return;
+    }
+  }
+
   submitSessionNote(isValid);
 });
 
-function submitSessionNote(isValid) {
+// ===== FINALIZE CHECKS (12/4/26, ticket 128289) =====
+// Kelley asked for a confirm before a note is finalized when:
+//  - this interventionist already has a note for this child on this date
+//  - the times overlap another of their notes that day (any child)
+//  - the next session date is the same as this session's date
+// FileMaker sends the interventionist's other notes on load as `otherNotes`
+// (Manage: SessionNote). On an iPad that is only what has synced to it.
+let otherNotes = [];
+let currentClientId = '';
+
+// Rows are __ID, client_Id, first, last, sessionDate, start, end,
+// sessionStatus, status - fields split by Char(31), rows by Char(30).
+function parseOtherNotes(raw) {
+  if (Array.isArray(raw)) return raw;
+  return String(raw || '').split('\u001e').map(row => {
+    const f = row.split('\u001f');
+    if (f.length < 9) return null;
+    return {
+      id: f[0], clientId: f[1],
+      clientName: (f[2] + ' ' + f[3]).trim(),
+      date: normalizeNoteDate(f[4]),
+      start: timeToMinutes(f[5]), end: timeToMinutes(f[6]),
+      sessionStatus: f[7], status: f[8]
+    };
+  }).filter(n => n && n.date);
+}
+
+// YYYY-MM-DD, or M/D/YYYY from older records
+function normalizeNoteDate(value) {
+  const s = String(value || '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  return '';
+}
+
+// "14:30", "14:30:00" or "2:30 PM" -> minutes after midnight, else null
+function timeToMinutes(value) {
+  const m = String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?$/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (m[3]) {
+    const pm = m[3].toUpperCase() === 'PM';
+    if (h === 12) h = pm ? 12 : 0;
+    else if (pm) h += 12;
+  }
+  return h * 60 + min;
+}
+
+function minutesToDisplay(mins) {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return formatTimeForDisplay(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+}
+
+function finalizeConflicts() {
+  const problems = [];
+  const date = normalizeNoteDate((document.getElementById('sessionDate') || {}).value);
+  if (!date) return problems;
+  const shown = formatDateForDisplay(date);
+  const sameDay = otherNotes.filter(n => n.date === date);
+
+  const dupes = currentClientId ? sameDay.filter(n => n.clientId === currentClientId) : [];
+  if (dupes.length) {
+    problems.push(`Duplicate date - you already submitted a note for this client on ${shown}. Confirm to continue.`);
+  }
+
+  const start = timeToMinutes((document.getElementById('sessionStartTime') || {}).value);
+  const end = timeToMinutes((document.getElementById('sessionEndTime') || {}).value);
+  if (start !== null && end !== null && end > start) {
+    const overlaps = sameDay.filter(n =>
+      n.start !== null && n.end !== null && n.end > n.start &&
+      start < n.end && n.start < end);
+    if (overlaps.length) {
+      const which = overlaps.map(n =>
+        `${n.clientName || 'another client'} ${minutesToDisplay(n.start)}-${minutesToDisplay(n.end)}`).join('; ');
+      problems.push(`Time conflict - this overlaps with another note you submitted on ${shown} (${which}). Please check your times. Confirm to continue.`);
+    }
+  }
+
+  const next = normalizeNoteDate((document.getElementById('nextSessionDate') || {}).value);
+  if (next && next === date) {
+    problems.push(`Same-day conflict - the next session date matches this session's date. Confirm to continue.`);
+  }
+
+  // The past-date question joins this list instead of a second dialog
+  const today = localDateString();
+  if (problems.length && date < today) {
+    problems.push(`Past date - the session date is ${shown}, not today (${formatDateForDisplay(today)}). Confirm to continue.`);
+  }
+  return problems;
+}
+
+function askFinalizeConflicts(problems, proceed) {
+  const modal = document.getElementById('finalizeCheckModal');
+  if (!modal) {
+    if (confirm(problems.join('\n\n'))) proceed();
+    return;
+  }
+  const list = document.getElementById('finalizeCheckList');
+  list.innerHTML = '';
+  problems.forEach(text => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    list.appendChild(li);
+  });
+  const backBtn = document.getElementById('finalizeCheckBackBtn');
+  const confirmBtn = document.getElementById('finalizeCheckConfirmBtn');
+  // The tap that opened this could land on a button that appears under it
+  backBtn.disabled = true;
+  confirmBtn.disabled = true;
+  setTimeout(() => { backBtn.disabled = false; confirmBtn.disabled = false; }, 500);
+  backBtn.onclick = () => modal.classList.remove('visible');
+  confirmBtn.onclick = () => {
+    modal.classList.remove('visible');
+    proceed();
+  };
+  modal.classList.add('visible');
+}
+
+function submitSessionNote(isValid, dateConfirmed) {
   const formData = getFormData();
 
   // Flag if session date is not today
@@ -1423,7 +1557,7 @@ function submitSessionNote(isValid) {
       const direction = sessionDateEl.value < today ? 'past' : 'future';
       alertEl.value = `Session date (${sessionDateEl.value}) is not today's date (today: ${today}) — entered as ${direction} date`;
       // Confirm before saving a past date
-      if (isValid && direction === 'past' && !confirm(`Are you sure this date is correct?\n\nSession date: ${sessionDateEl.value}\nToday: ${today}`)) {
+      if (isValid && !dateConfirmed && direction === 'past' && !confirm(`Are you sure this date is correct?\n\nSession date: ${sessionDateEl.value}\nToday: ${today}`)) {
         return;
       }
     } else {
@@ -2138,6 +2272,15 @@ window.populateForm = function(jsonData) {
 
     // Populate all form fields
     applyFieldValues(data);
+
+    // For the finalize checks (12/4/26)
+    try {
+      otherNotes = parseOtherNotes(data.otherNotes);
+      currentClientId = String(data.clientId || '');
+    } catch (err) {
+      otherNotes = [];
+      currentClientId = '';
+    }
 
     // Build pill multi-select for goals AFTER the loop so the loop's empty
     // ifspOutcomes value cannot overwrite the hidden input set by syncHidden().
