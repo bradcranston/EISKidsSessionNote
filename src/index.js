@@ -2755,6 +2755,14 @@ function validateForm(options = {}) {
     }
 
   } else {
+    // 12/8/26: Type of Service is required on every note (rClient errors when
+    // blank). It fills from the auth, but notes without an auth were left empty.
+    const serviceCodeEl = document.getElementById('serviceCode');
+    if (serviceCodeEl && !serviceCodeEl.value.trim()) {
+      setFieldError('serviceCode', 'Type of Service is required.');
+      errors.push('Type of Service');
+    }
+
     // Cancelled/absence status: require cancellation description
     const descEl = document.getElementById('cancellationDescription');
     if (!descEl || !descEl.value.trim()) {
