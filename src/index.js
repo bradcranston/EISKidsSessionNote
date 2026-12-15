@@ -2651,6 +2651,18 @@ function showValidationSummary(errors) {
   summary.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+// Scheduling Notes (9/16/26): required when the next session date or time is
+// blank. "Discharge" is the usual entry for counties that require a date.
+// 12/14/26: applies to every status. It was Held only, so absence notes went to
+// billing with no next session and no reason.
+function requireSchedulingNotes(errors) {
+  const valueOf = id => ((document.getElementById(id) || {}).value || '').trim();
+  if (valueOf('nextSessionDate') && valueOf('nextSessionTime')) return;
+  if (valueOf('schedulingNotes')) return;
+  setFieldError('schedulingNotes', 'Scheduling Notes are required when the next session date or time is blank (e.g. "Discharge").');
+  errors.push('Scheduling Notes (no next session date/time)');
+}
+
 // The last validateForm() result, for the Check & Lock panel
 let lastValidationErrors = [];
 
@@ -2685,16 +2697,7 @@ function validateForm(options = {}) {
       }
     });
 
-    // Scheduling Notes (9/16/26): required when the next session date or time is
-    // blank. "Discharge" is the usual entry for counties that require a date.
-    const nextDateEl = document.getElementById('nextSessionDate');
-    const nextTimeEl = document.getElementById('nextSessionTime');
-    const schedulingEl = document.getElementById('schedulingNotes');
-    const nextSessionMissing = !(nextDateEl && nextDateEl.value.trim()) || !(nextTimeEl && nextTimeEl.value.trim());
-    if (nextSessionMissing && !(schedulingEl && schedulingEl.value.trim())) {
-      setFieldError('schedulingNotes', 'Scheduling Notes are required when the next session date or time is blank (e.g. "Discharge").');
-      errors.push('Scheduling Notes (no next session date/time)');
-    }
+    requireSchedulingNotes(errors);
 
     // Unit Justification required when calculated units differ from authorized duration
     const durationEl      = document.getElementById('duration');
@@ -2769,6 +2772,8 @@ function validateForm(options = {}) {
       setFieldError('cancellationDescription', 'Please describe the reason for cancellation or absence.');
       errors.push('Description of cancellation/absence');
     }
+
+    requireSchedulingNotes(errors);
 
     // 9/16/26: canceled/absent notes need the EI signature only - no caregiver
     if (!options.skipEISignatureCheck && isSignatureEmpty('eISignature')) {
