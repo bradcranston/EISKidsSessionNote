@@ -1,0 +1,30 @@
+#------------------------------ Signed outside the app (12/16/26 bc) ------------------------------ The caregiver signed a paper / emailed copy instead of the in-app signature (SessionNote: Finalize Signed Outside). That copy is stored in OutsideSignature and added to the end of the PDF here, after the change log and before the VOID watermark. A PDF is imported page by page; an image gets its own US Letter page, fitted inside a half-inch margin.
+If [ not IsEmpty ( SessionNote::signedOutsideTS ) and not IsEmpty ( SessionNote.OutsideSignature::file ) ]
+Set Variable [ $osFile; Value:SessionNote.OutsideSignature::file ]
+Set Variable [ $osName; Value:Lower ( SessionNote.OutsideSignature::fileName ) ]
+If [ Right ( $osName ; 4 ) = ".pdf" ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.OpenPDFFromContainer" ; $pdf ; $osFile ) ]
+If [ Left ( GetAsText ( $r ) ; 5 ) <> "[MBS]" ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.ImportPDFFile" ; $pdf ; GetAsNumber ( MBS ( "DynaPDF.GetPageCount" ; $pdf ) ) + 1 ) ]
+End If
+If [ Left ( GetAsText ( $r ) ; 5 ) = "[MBS]" ]
+Set Variable [ $errors; Value:List ( $errors ; "Signed copy (PDF): " & $r ) ]
+End If
+Else [  ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.AppendPage" ; $pdf ) ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.SetPageFormat" ; $pdf ; "US Letter" ) ]
+Set Variable [ $osW; Value:GetAsNumber ( GetWidth ( $osFile ) ) ]
+Set Variable [ $osH; Value:GetAsNumber ( GetHeight ( $osFile ) ) ]
+Set Variable [ $osScale; Value:If ( $osW > 0 and $osH > 0 ; Min ( 540 / $osW ; 720 / $osH ) ; 0 ) ]
+If [ $osScale > 0 ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.InsertImage" ; $pdf ; $osFile ; ( 612 - $osW * $osScale ) / 2 ; ( 792 - $osH * $osScale ) / 2 ; $osW * $osScale ; $osH * $osScale ) ]
+Else [  ]
+Set Variable [ $r; Value:MBS ( "DynaPDF.InsertImage" ; $pdf ; $osFile ; 36 ; 36 ; 540 ; -1 ) ]
+End If
+If [ Left ( GetAsText ( $r ) ; 5 ) = "[MBS]" ]
+Set Variable [ $errors; Value:List ( $errors ; "Signed copy (image): " & $r ) ]
+End If
+Set Variable [ $r; Value:MBS ( "DynaPDF.EndPage" ; $pdf ) ]
+End If
+Set Variable [ $osFile; Value:"" ]
+End If
