@@ -462,6 +462,14 @@
             </div>
           </div>
 
+          <!-- 12/17/26 (ticket 128395): family members from the client's record.
+               Tapping one fills both caregiver name fields; typing still works
+               for anyone not listed (a daycare teacher). Filled by populateForm. -->
+          <div class="caregiver-picker" id="caregiverPicker" hidden>
+            <span class="caregiver-picker__label">Family members:</span>
+            <div class="caregiver-picker__options" id="caregiverPickerOptions"></div>
+          </div>
+
           <div class="form-row">
             <div class="form-group signature-group">
               <label for="parentSignature">Parent/Caregiver Signature:</label>

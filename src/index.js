@@ -2253,6 +2253,91 @@ function applyFieldValues(data) {
   }
 }
 
+// ===== CAREGIVER PICKER (12/17/26, ticket 128395) =====
+// Manage: SessionNote load sends the client's familyMembers (the JSON array
+// from Client::familyMembers). Each has one "name" field, so split it: first
+// word is the first name, the rest is the last name. Tapping a name fills both
+// caregiver fields; staff can still type anyone not listed, and can fix a split
+// that guessed wrong. An older offline file sends no familyMembers and the
+// picker stays hidden.
+function splitFamilyName(full) {
+  const parts = String(full || '').replace(/\s+/g, ' ').trim().split(' ');
+  if (!parts[0]) return null;
+  return { first: parts[0], last: parts.slice(1).join(' ') };
+}
+
+function parseFamilyMembers(raw) {
+  let list = raw;
+  if (typeof raw === 'string') {
+    try { list = raw.trim() ? JSON.parse(raw) : []; } catch (e) { list = []; }
+  }
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  list.forEach(m => {
+    const split = splitFamilyName(m && m.name);
+    if (!split) return;
+    const key = (split.first + ' ' + split.last).toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ first: split.first, last: split.last, role: String((m && m.role) || '').trim() });
+  });
+  return out;
+}
+
+function setCaregiverName(first, last) {
+  [['parentFirstName', first], ['parentLastName', last]].forEach(([id, value]) => {
+    const el = document.getElementById(id);
+    if (!el || el.disabled) return;
+    el.value = value;
+    // Bubble so dirty tracking, drafts and validation see it like typing
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  syncCaregiverPicker();
+}
+
+// Highlight the family member whose name is in the fields now
+function syncCaregiverPicker() {
+  const first = ((document.getElementById('parentFirstName') || {}).value || '').trim().toLowerCase();
+  const last = ((document.getElementById('parentLastName') || {}).value || '').trim().toLowerCase();
+  document.querySelectorAll('#caregiverPickerOptions .caregiver-picker__option').forEach(btn => {
+    const match = btn.dataset.first.toLowerCase() === first && btn.dataset.last.toLowerCase() === last;
+    btn.classList.toggle('caregiver-picker__option--selected', match);
+  });
+}
+
+function buildCaregiverPicker(rawFamilyMembers) {
+  const picker = document.getElementById('caregiverPicker');
+  const options = document.getElementById('caregiverPickerOptions');
+  if (!picker || !options) return;
+  options.innerHTML = '';
+  const members = parseFamilyMembers(rawFamilyMembers);
+  members.forEach(m => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'caregiver-picker__option';
+    btn.dataset.first = m.first;
+    btn.dataset.last = m.last;
+    btn.textContent = (m.first + ' ' + m.last).trim();
+    if (m.role) {
+      const role = document.createElement('span');
+      role.className = 'caregiver-picker__role';
+      role.textContent = ' (' + m.role + ')';
+      btn.appendChild(role);
+    }
+    btn.addEventListener('click', () => setCaregiverName(m.first, m.last));
+    options.appendChild(btn);
+  });
+  picker.hidden = members.length === 0;
+  syncCaregiverPicker();
+}
+
+['parentFirstName', 'parentLastName'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', syncCaregiverPicker);
+});
+
 // Function to populate form from FileMaker (called by FileMaker script)
 window.populateForm = function(jsonData) {
   try {
@@ -2296,6 +2381,9 @@ window.populateForm = function(jsonData) {
       }
       buildGoalsPillSelect('ifspOutcomesContainer', 'ifspOutcomes', data.goals, preSelected);
     }
+
+    // Caregiver picker from the client's family members (12/17/26)
+    buildCaregiverPicker(data.familyMembers);
 
     // A freshly loaded note starts with no pending Clear or queued signature
     ['eISignature', 'parentSignature'].forEach(id => {

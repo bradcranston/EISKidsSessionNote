@@ -1252,3 +1252,52 @@ body.view-only #lockCheckModal button {
 .btn-modal-primary.btn-modal-danger:hover {
   background-color: #c82333;
 }
+
+/* ===== Caregiver picker (12/17/26, ticket 128395) ===== */
+.caregiver-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: -4px 0 14px;
+}
+
+.caregiver-picker[hidden] {
+  display: none;
+}
+
+.caregiver-picker__label {
+  font-size: 13px;
+  color: #555;
+}
+
+.caregiver-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.caregiver-picker__option {
+  padding: 6px 12px;
+  background: #fff;
+  border: 1px solid #0091CE;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #005f8a;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.caregiver-picker__option--selected {
+  background: #e0f2fb;
+  font-weight: 600;
+}
+
+.caregiver-picker__role {
+  color: #666;
+  font-weight: normal;
+}
+
+body.view-only .caregiver-picker {
+  display: none;
+}
